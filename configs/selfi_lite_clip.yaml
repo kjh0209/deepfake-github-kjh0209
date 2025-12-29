@@ -1,0 +1,83 @@
+# SELFI-lite Configuration for Image-based Deepfake Detection
+# CLIP ViT-B/32 + ArcFace ID Encoder
+
+SEED: 42
+
+# Model configuration
+MODEL:
+  type: "SELFILite"
+  clip_cfg:
+    type: "CLIPBackbone"
+    model_name: "ViT-B-32"  # open_clip model name
+    pretrained: "openai"  # 'openai' or 'laion2b_s13b_b90k'
+    frozen: False  # Finetune CLIP
+  id_cfg:
+    type: "ArcFaceIDEncoder"
+    backbone: "resnet50"
+    pretrained: True
+    frozen: True  # Freeze ID encoder
+    out_dim: 512
+    checkpoint_path: null  # Optional: path to pretrained ArcFace weights
+  hidden_dim: 512
+  dropout: 0.3
+  use_id_features: True
+
+# Dataset configuration
+DATASET:
+  IMAGE_SIZE: [224, 224]
+  MEAN: [0.48145466, 0.4578275, 0.40821073]  # CLIP normalization
+  STD: [0.26862954, 0.26130258, 0.27577711]
+  AUGMENTATION:
+    TRAIN:
+      - type: "RandomHorizontalFlip"
+        p: 0.5
+      - type: "RandomResizedCrop"
+        size: 224
+        scale: [0.8, 1.0]
+      - type: "ColorJitter"
+        brightness: 0.2
+        contrast: 0.2
+        saturation: 0.2
+        hue: 0.1
+      - type: "RandomRotation"
+        degrees: 10
+    VAL:
+      - type: "Resize"
+        size: 224
+      - type: "CenterCrop"
+        size: 224
+
+# Training configuration
+TRAIN:
+  BATCH_SIZE: 32
+  NUM_EPOCHS: 1
+  OPTIMIZER:
+    type: "AdamW"
+    lr: 0.0001
+    weight_decay: 0.01
+  SCHEDULER:
+    type: "CosineAnnealingLR"
+    T_max: 30
+    eta_min: 0.000001
+  LOSS:
+    type: "BCEWithLogitsLoss"
+  GRAD_CLIP: 1.0
+  EARLY_STOPPING:
+    patience: 5
+    metric: "MacroF1"
+
+# Validation configuration
+VAL:
+  BATCH_SIZE: 64
+  INTERVAL: 1  # Validate every epoch
+
+# Test configuration
+TEST:
+  BATCH_SIZE: 64
+  threshold: 0.5  # Will be tuned on validation set
+
+# Logging
+LOG:
+  INTERVAL: 10  # Log every 10 iterations
+  SAVE_DIR: "./weights/selfi_lite"
+  CHECKPOINT_NAME: "selfi_lite_best.pth"

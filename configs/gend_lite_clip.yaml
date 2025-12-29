@@ -1,0 +1,73 @@
+# GenD-lite Configuration for Video-based Deepfake Detection
+# CLIP ViT-B/32 + Temporal Pooling
+
+SEED: 42
+
+# Model configuration
+MODEL:
+  type: "GenDLite"
+  frame_encoder_cfg:
+    type: "CLIPBackbone"
+    model_name: "ViT-B-32"  # open_clip model name
+    pretrained: "openai"  # 'openai' or 'laion2b_s13b_b90k'
+    frozen: False  # Finetune CLIP
+  num_frames: 8  # Number of frames to sample per video
+  hidden_dim: 512
+  dropout: 0.3
+  temporal_pooling: "mean"  # Options: mean, max, attention
+
+# Dataset configuration
+DATASET:
+  IMAGE_SIZE: [224, 224]
+  MEAN: [0.48145466, 0.4578275, 0.40821073]  # CLIP normalization
+  STD: [0.26862954, 0.26130258, 0.27577711]
+  NUM_FRAMES: 8  # Must match MODEL.num_frames
+  AUGMENTATION:
+    TRAIN:
+      - type: "RandomHorizontalFlip"
+        p: 0.5
+      - type: "ColorJitter"
+        brightness: 0.2
+        contrast: 0.2
+        saturation: 0.2
+        hue: 0.1
+    VAL:
+      - type: "Resize"
+        size: 224
+      - type: "CenterCrop"
+        size: 224
+
+# Training configuration
+TRAIN:
+  BATCH_SIZE: 16  # Smaller batch size for video
+  NUM_EPOCHS: 1
+  OPTIMIZER:
+    type: "AdamW"
+    lr: 0.00005  # Lower LR for video
+    weight_decay: 0.01
+  SCHEDULER:
+    type: "CosineAnnealingLR"
+    T_max: 25
+    eta_min: 0.000001
+  LOSS:
+    type: "BCEWithLogitsLoss"
+  GRAD_CLIP: 1.0
+  EARLY_STOPPING:
+    patience: 5
+    metric: "MacroF1"
+
+# Validation configuration
+VAL:
+  BATCH_SIZE: 32
+  INTERVAL: 1
+
+# Test configuration
+TEST:
+  BATCH_SIZE: 32
+  threshold: 0.5  # Will be tuned on validation set
+
+# Logging
+LOG:
+  INTERVAL: 10
+  SAVE_DIR: "./weights/gend_lite"
+  CHECKPOINT_NAME: "gend_lite_best.pth"
